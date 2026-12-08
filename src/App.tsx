@@ -52,11 +52,12 @@ const ratingOrder: { key: Rating; label: string }[] = [
 const heroById = new Map(heroes.map((hero) => [hero.id, hero]))
 const roleRank = new Map(roles.map((role, index) => [role.key, index]))
 const allMaps = mapModes.flatMap((mode) =>
-  mode.maps.map((map) => ({ ...map, mode }))
+  mode.maps.map((map) => ({ ...map, mode })),
 )
-const hasMapRecommendations = (
-  map: { attack: MapRecommendation[]; defense: MapRecommendation[] },
-) => map.attack.length > 0 || map.defense.length > 0
+const hasMapRecommendations = (map: {
+  attack: MapRecommendation[]
+  defense: MapRecommendation[]
+}) => map.attack.length > 0 || map.defense.length > 0
 const hasAnyMapRecommendations = allMaps.some(hasMapRecommendations)
 const firstRecommendedMap = allMaps.find(hasMapRecommendations) ?? allMaps[0]
 const defaultHeroId = heroes[0]?.id ?? ""
@@ -64,7 +65,7 @@ const defaultMapId = firstRecommendedMap?.id ?? ""
 const viewKeys = new Set<View>(views.map((view) => view.key))
 
 const validView = (value: string | null): View | undefined =>
-  value && viewKeys.has(value as View) ? value as View : undefined
+  value && viewKeys.has(value as View) ? (value as View) : undefined
 
 const twoDigits = (value: number) => value.toString().padStart(2, "0")
 
@@ -85,9 +86,9 @@ const formattedUpdatedAt = (value?: string) => {
   const part = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find((entry) => entry.type === type)?.value ?? ""
 
-  return `${part("year")}-${part("month")}-${part("day")} ${
-    part("dayPeriod")
-  } ${part("hour")}:${twoDigits(Number(part("minute")))}`
+  return `${part("year")}-${part("month")}-${part("day")} ${part(
+    "dayPeriod",
+  )} ${part("hour")}:${twoDigits(Number(part("minute")))}`
 }
 
 const readQueryState = () => {
@@ -97,13 +98,12 @@ const readQueryState = () => {
     ? params.get("hero")!
     : defaultHeroId
   const mapId =
-    allMaps.find((map) =>
-      map.id === params.get("map") && hasMapRecommendations(map)
+    allMaps.find(
+      (map) => map.id === params.get("map") && hasMapRecommendations(map),
     )?.id ?? defaultMapId
 
-  const resolvedView = view === "maps" && !hasAnyMapRecommendations
-    ? "matchups"
-    : view
+  const resolvedView =
+    view === "maps" && !hasAnyMapRecommendations ? "matchups" : view
   const targetId = heroById.has(params.get("target") ?? "")
     ? params.get("target")!
     : undefined
@@ -116,9 +116,12 @@ const readQueryState = () => {
   }
 }
 
-const writeQueryState = (
-  state: { view: View; heroId: string; mapId: string; targetId?: string },
-) => {
+const writeQueryState = (state: {
+  view: View
+  heroId: string
+  mapId: string
+  targetId?: string
+}) => {
   const params = new URLSearchParams(globalThis.location.search)
   params.set("view", state.view)
   params.set("hero", state.heroId)
@@ -129,11 +132,10 @@ const writeQueryState = (
     params.set("target", state.targetId)
   }
   const search = `?${params.toString()}`
-  const nextUrl =
-    `${globalThis.location.pathname}${search}${globalThis.location.hash}`
+  const nextUrl = `${globalThis.location.pathname}${search}${globalThis.location.hash}`
   if (
     nextUrl !==
-      `${globalThis.location.pathname}${globalThis.location.search}${globalThis.location.hash}`
+    `${globalThis.location.pathname}${globalThis.location.search}${globalThis.location.hash}`
   ) {
     globalThis.history.replaceState(null, "", nextUrl)
   }
@@ -142,23 +144,32 @@ const writeQueryState = (
 const heroItemsFromEntries = (
   entries: { body?: string; id: string; note?: string }[],
 ): HeroRowItem[] =>
-  entries.flatMap((entry) => {
-    const hero = heroById.get(entry.id)
-    return hero
-      ? [{
-        hero,
-        ...(entry.body ? { body: entry.body } : {}),
-        ...(entry.note ? { note: entry.note } : {}),
-      }]
-      : []
-  }).sort((a, b) =>
-    (roleRank.get(a.hero.role) ?? 0) - (roleRank.get(b.hero.role) ?? 0)
-  )
+  entries
+    .flatMap((entry) => {
+      const hero = heroById.get(entry.id)
+      return hero
+        ? [
+            {
+              hero,
+              ...(entry.body ? { body: entry.body } : {}),
+              ...(entry.note ? { note: entry.note } : {}),
+            },
+          ]
+        : []
+    })
+    .sort(
+      (a, b) =>
+        (roleRank.get(a.hero.role) ?? 0) - (roleRank.get(b.hero.role) ?? 0),
+    )
 
 const heroGroupsByRating = (
   ratings: { key: string; label: string }[],
-  entries: { body?: string; target: string; rating: string; note?: string }[] =
-    [],
+  entries: {
+    body?: string
+    target: string
+    rating: string
+    note?: string
+  }[] = [],
 ) =>
   ratings.map((rating) => ({
     ...rating,
@@ -173,9 +184,12 @@ const heroGroupsByRating = (
     ),
   }))
 
-function HeroButton(
-  props: { hero: Hero; note?: string; selected?: boolean; onClick: () => void },
-) {
+function HeroButton(props: {
+  hero: Hero
+  note?: string
+  selected?: boolean
+  onClick: () => void
+}) {
   const [tooltip, setTooltip] = createSignal<TooltipState>()
   let noteRef: HTMLSpanElement | undefined
   let tooltipRef: HTMLSpanElement | undefined
@@ -185,10 +199,7 @@ function HeroButton(
     const margin = 8
     const gap = 4
     const rect = noteRef.getBoundingClientRect()
-    const width = Math.min(
-      240,
-      Math.max(0, globalThis.innerWidth - margin * 2),
-    )
+    const width = Math.min(240, Math.max(0, globalThis.innerWidth - margin * 2))
     const left = Math.min(
       Math.max(rect.right - width, margin),
       globalThis.innerWidth - width - margin,
@@ -271,9 +282,10 @@ function HeroButton(
   )
 }
 
-function HeroPicker(
-  props: { selectedId: string; onSelect: (id: string) => void },
-) {
+function HeroPicker(props: {
+  selectedId: string
+  onSelect: (id: string) => void
+}) {
   return (
     <section class="pick" aria-label="영웅 선택">
       <For each={roles}>
@@ -281,11 +293,7 @@ function HeroPicker(
           <div class="role hero-role" style={{ "--role-color": role.color }}>
             <div class="label">{role.label}</div>
             <div class="grid">
-              <For
-                each={heroes.filter((hero) =>
-                  hero.role === role.key
-                )}
-              >
+              <For each={heroes.filter((hero) => hero.role === role.key)}>
                 {(hero) => (
                   <HeroButton
                     hero={hero}
@@ -302,9 +310,10 @@ function HeroPicker(
   )
 }
 
-function MapPicker(
-  props: { selectedId: string; onSelect: (id: string) => void },
-) {
+function MapPicker(props: {
+  selectedId: string
+  onSelect: (id: string) => void
+}) {
   return (
     <section class="pick" aria-label="맵 선택">
       <For each={mapModes}>
@@ -320,9 +329,11 @@ function MapPicker(
                     disabled={!hasMapRecommendations(map)}
                     onClick={() => props.onSelect(map.id)}
                     style={{ "--mode-color": mode.color }}
-                    title={hasMapRecommendations(map)
-                      ? map.name
-                      : "추천 영웅 데이터 없음"}
+                    title={
+                      hasMapRecommendations(map)
+                        ? map.name
+                        : "추천 영웅 데이터 없음"
+                    }
                     type="button"
                   >
                     <img
@@ -343,14 +354,12 @@ function MapPicker(
   )
 }
 
-function HeroRows(
-  props: {
-    groups: { key?: string; label: string; heroes: HeroRowItem[] }[]
-    onSelect?: (entry: HeroRowItem) => void
-    selectedId?: string
-    showNotes?: boolean
-  },
-) {
+function HeroRows(props: {
+  groups: { key?: string; label: string; heroes: HeroRowItem[] }[]
+  onSelect?: (entry: HeroRowItem) => void
+  selectedId?: string
+  showNotes?: boolean
+}) {
   return (
     <For each={props.groups}>
       {(group) => (
@@ -399,14 +408,16 @@ function NamuTitle(props: { href: string; name: string; updatedAt?: string }) {
 
 function GuideBody(props: { body?: string; heroId: string; note?: string }) {
   const notes = createMemo(() => props.note?.split("\n").filter(Boolean) ?? [])
-  const paragraphs = createMemo(() =>
-    props.body?.split(/\n{2,}/).filter(Boolean) ?? []
+  const paragraphs = createMemo(
+    () => props.body?.split(/\n{2,}/).filter(Boolean) ?? [],
   )
   const parts = (paragraph: string): GuideBodyPart[] =>
     paragraph.split(/(\{\{fn:\d+\}\})/g).flatMap((part): GuideBodyPart[] => {
       const noteIndex = part.match(/^\{\{fn:(\d+)\}\}$/)?.[1]
       return noteIndex === undefined
-        ? part ? [{ text: part }] : []
+        ? part
+          ? [{ text: part }]
+          : []
         : [{ noteIndex: Number(noteIndex) }]
     })
   const noteId = (index: number) => `note-${props.heroId}-${index + 1}`
@@ -418,7 +429,9 @@ function GuideBody(props: { body?: string; heroId: string; note?: string }) {
           <p>
             <For each={parts(paragraph)}>
               {(part) =>
-                "text" in part ? part.text : (
+                "text" in part ? (
+                  part.text
+                ) : (
                   <sup class="footnote-ref">
                     <a
                       aria-label={`주석 ${part.noteIndex + 1}: ${
@@ -430,7 +443,8 @@ function GuideBody(props: { body?: string; heroId: string; note?: string }) {
                       {part.noteIndex + 1}
                     </a>
                   </sup>
-                )}
+                )
+              }
             </For>
           </p>
         )}
@@ -457,9 +471,11 @@ function GuideDetail(props: { entry: HeroRowItem; sourceHero?: Hero }) {
         />
         <NamuTitle
           href={(props.sourceHero ?? props.entry.hero).page}
-          name={props.sourceHero
-            ? `${props.sourceHero.name} - ${props.entry.hero.name}`
-            : props.entry.hero.name}
+          name={
+            props.sourceHero
+              ? `${props.sourceHero.name} - ${props.entry.hero.name}`
+              : props.entry.hero.name
+          }
           updatedAt={(props.sourceHero ?? props.entry.hero).updatedAt}
         />
       </div>
@@ -472,17 +488,15 @@ function GuideDetail(props: { entry: HeroRowItem; sourceHero?: Hero }) {
   )
 }
 
-function GuideDetailPanel(
-  props: { entry: HeroRowItem; onClose: () => void; sourceHero?: Hero },
-) {
+function GuideDetailPanel(props: {
+  entry: HeroRowItem
+  onClose: () => void
+  sourceHero?: Hero
+}) {
   return (
     <section class="pick guide-detail-panel" aria-label="영웅 문서 본문">
       <GuideDetail entry={props.entry} sourceHero={props.sourceHero} />
-      <button
-        class="guide-detail-close"
-        onClick={props.onClose}
-        type="button"
-      >
+      <button class="guide-detail-close" onClick={props.onClose} type="button">
         닫기
       </button>
     </section>
@@ -523,28 +537,28 @@ function GuidePanel(props: {
 }
 
 function MapPanel(props: { mapId: string }) {
-  const selectedMap = createMemo(() =>
-    allMaps.find((map) => map.id === props.mapId) ?? allMaps[0]
+  const selectedMap = createMemo(
+    () => allMaps.find((map) => map.id === props.mapId) ?? allMaps[0],
   )
   const recommendationGroups = createMemo(() => {
     const map = selectedMap()
     return map
       ? [
-        {
-          key: "attack",
-          label: "공격 추천",
-          heroes: heroItemsFromEntries(map.attack),
-        },
-        {
-          key: "defense",
-          label: "방어 추천",
-          heroes: heroItemsFromEntries(map.defense),
-        },
-      ]
+          {
+            key: "attack",
+            label: "공격 추천",
+            heroes: heroItemsFromEntries(map.attack),
+          },
+          {
+            key: "defense",
+            label: "방어 추천",
+            heroes: heroItemsFromEntries(map.defense),
+          },
+        ]
       : []
   })
   const hasRecommendations = createMemo(() =>
-    recommendationGroups().some((group) => group.heroes.length > 0)
+    recommendationGroups().some((group) => group.heroes.length > 0),
   )
 
   return (
@@ -620,18 +634,18 @@ function App() {
     globalThis.removeEventListener("popstate", applyQueryState)
   })
   const matchupGroups = createMemo(() =>
-    heroGroupsByRating(ratingOrder, matchups[state.heroId])
+    heroGroupsByRating(ratingOrder, matchups[state.heroId]),
   )
   const synergyGroups = createMemo(() =>
-    heroGroupsByRating(synergyRatings, heroSynergies[state.heroId])
+    heroGroupsByRating(synergyRatings, heroSynergies[state.heroId]),
   )
   const guideGroups = createMemo(() =>
-    state.view === "matchups" ? matchupGroups() : synergyGroups()
+    state.view === "matchups" ? matchupGroups() : synergyGroups(),
   )
   const detailEntry = createMemo(() =>
     guideGroups()
       .flatMap((group) => group.heroes)
-      .find((entry) => entry.hero.id === state.targetId && Boolean(entry.body))
+      .find((entry) => entry.hero.id === state.targetId && Boolean(entry.body)),
   )
   let lastScrolledDetailId: string | undefined
   createEffect(() => {

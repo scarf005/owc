@@ -69,9 +69,6 @@ export const source = guideData.source ?? {
 }
 export const synergyRatings = guideData.synergyRatings
 export const heroSynergies = Object.fromEntries(
-  seedHeroes.map((hero) => [
-    hero.id,
-    guideData.heroSynergies[hero.id] ?? [],
-  ]),
+  seedHeroes.map((hero) => [hero.id, guideData.heroSynergies[hero.id] ?? []]),
 )
 export const mapModes = guideData.mapModes.map(localMapImage)
