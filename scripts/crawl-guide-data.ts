@@ -1,9 +1,10 @@
-/// <reference lib="deno.ns" />
-
+import { execFile } from "node:child_process"
+import { mkdir, rename, rm, writeFile } from "node:fs/promises"
+import { promisify } from "node:util"
 import { heroes } from "../src/data/heroes.ts"
 import type { Role } from "../src/data/schema.ts"
 
-type Hero = typeof heroes[number]
+type Hero = (typeof heroes)[number]
 type Rating = "veryGood" | "good" | "neutral" | "bad" | "veryBad"
 
 type RatedHero = {
@@ -47,17 +48,17 @@ const imageRoot = "public/guide-images"
 const imageTempRoot = "public/guide-images.tmp"
 const publicImageBase = "./guide-images"
 const roleLabels: Record<string, Role> = {
-  "돌격": "tank",
-  "공격": "damage",
-  "지원": "support",
+  돌격: "tank",
+  공격: "damage",
+  지원: "support",
 }
 const modeColors: Record<string, string> = {
-  "쟁탈": "#2f80ed",
-  "호위": "#f2994a",
-  "혼합": "#9b51e0",
-  "밀기": "#27ae60",
-  "플래시포인트": "#eb5757",
-  "격돌": "#00a7a7",
+  쟁탈: "#2f80ed",
+  호위: "#f2994a",
+  혼합: "#9b51e0",
+  밀기: "#27ae60",
+  플래시포인트: "#eb5757",
+  격돌: "#00a7a7",
 }
 const mapImageOverrides: Record<string, string> = {
   "네온 교차로":
@@ -78,7 +79,10 @@ for (const hero of heroes) {
   heroByName.set(hero.name.replace(": ", ":"), hero)
 }
 
-for (const [name, id] of [["디바", "d-va"], ["디몬", "d-mon"]]) {
+for (const [name, id] of [
+  ["디바", "d-va"],
+  ["디몬", "d-mon"],
+]) {
   const hero = heroes.find((hero) => hero.id === id)
   if (hero) heroByName.set(name, hero)
 }
@@ -88,34 +92,36 @@ const namuUserAgent =
   "(KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
 const namuHeaders = {
   "user-agent": namuUserAgent,
-  "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+  accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
   "accept-language": "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7",
 }
 
 const readNamuWithCurl = async (url: string) => {
-  const command = new Deno.Command("curl", {
-    args: [
-      "--fail",
-      "--location",
-      "--silent",
-      "--show-error",
-      "--compressed",
-      "--user-agent",
-      namuUserAgent,
-      "--header",
-      `Accept: ${namuHeaders.accept}`,
-      "--header",
-      `Accept-Language: ${namuHeaders["accept-language"]}`,
-      url,
-    ],
-    stdout: "piped",
-    stderr: "piped",
-  })
-  const output = await command.output()
-  if (!output.success) {
-    throw new Error(new TextDecoder().decode(output.stderr).trim())
+  try {
+    const { stdout } = await promisify(execFile)(
+      "curl",
+      [
+        "--fail",
+        "--location",
+        "--silent",
+        "--show-error",
+        "--compressed",
+        "--user-agent",
+        namuUserAgent,
+        "--header",
+        `Accept: ${namuHeaders.accept}`,
+        "--header",
+        `Accept-Language: ${namuHeaders["accept-language"]}`,
+        url,
+      ],
+      { maxBuffer: 64 * 1024 * 1024 },
+    )
+    return stdout
+  } catch (error) {
+    throw new Error((error as { stderr: string }).stderr.trim(), {
+      cause: error,
+    })
   }
-  return new TextDecoder().decode(output.stdout)
 }
 
 const assertReadableNamu = (html: string, url: string) => {
@@ -130,8 +136,7 @@ const fetchNamu = async (url: string) => {
   assertReadableNamu(html, url)
   const modifiedAt = html.match(
     /최근 수정 시각:\s*<time datetime=["']([^"']+)["']/,
-  )
-    ?.[1]
+  )?.[1]
   if (modifiedAt) {
     sourceModifiedTimes.push(modifiedAt)
     sourceModifiedTimeByUrl.set(url, modifiedAt)
@@ -173,18 +178,14 @@ const absoluteUrl = (url: string) => {
 }
 
 const removeIfExists = async (path: string) => {
-  try {
-    await Deno.remove(path, { recursive: true })
-  } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) throw error
-  }
+  await rm(path, { recursive: true, force: true })
 }
 
 let imageStoreReady = false
 const prepareImageStore = async () => {
   if (imageStoreReady) return
   await removeIfExists(imageTempRoot)
-  await Deno.mkdir(imageTempRoot, { recursive: true })
+  await mkdir(imageTempRoot, { recursive: true })
   imageStoreReady = true
 }
 
@@ -203,14 +204,12 @@ const imageExtension = (url: string, contentType: string | null) => {
   throw new Error(`unknown image type for ${url}: ${contentType ?? "missing"}`)
 }
 
-const downloadGuideImage = async (
-  options: {
-    id: string
-    kind: "heroes" | "maps"
-    referer: string
-    url: string
-  },
-) => {
+const downloadGuideImage = async (options: {
+  id: string
+  kind: "heroes" | "maps"
+  referer: string
+  url: string
+}) => {
   if (!options.url) return ""
   await prepareImageStore()
 
@@ -223,8 +222,8 @@ const downloadGuideImage = async (
   }
   const extension = imageExtension(url, response.headers.get("content-type"))
   const relativePath = `${options.kind}/${options.id}.${extension}`
-  await Deno.mkdir(`${imageTempRoot}/${options.kind}`, { recursive: true })
-  await Deno.writeFile(
+  await mkdir(`${imageTempRoot}/${options.kind}`, { recursive: true })
+  await writeFile(
     `${imageTempRoot}/${relativePath}`,
     new Uint8Array(await response.arrayBuffer()),
   )
@@ -234,22 +233,19 @@ const downloadGuideImage = async (
 const publishGuideImages = async () => {
   if (!imageStoreReady) return
   await removeIfExists(imageRoot)
-  await Deno.rename(imageTempRoot, imageRoot)
+  await rename(imageTempRoot, imageRoot)
 }
 
 const ogImage = (html: string) =>
   html.match(
     /<meta\b[^>]*property=['"]og:image['"][^>]*content=['"]([^'"]+)['"][^>]*>/,
   )?.[1] ??
-    html.match(
-      /<meta\b[^>]*content=['"]([^'"]+)['"][^>]*property=['"]og:image['"][^>]*>/,
-    )?.[1]
+  html.match(
+    /<meta\b[^>]*content=['"]([^'"]+)['"][^>]*property=['"]og:image['"][^>]*>/,
+  )?.[1]
 
 const normalizedImageLabel = (value: string) =>
-  value.toLowerCase().replace(
-    /overwatch2|오버워치2|초상화?|[\s:.'’…\.]+/g,
-    "",
-  )
+  value.toLowerCase().replace(/overwatch2|오버워치2|초상화?|[\s:.'’…\.]+/g, "")
 
 const heroPortraitAliases: Record<string, string[]> = {
   "d-va": ["디바"],
@@ -266,8 +262,10 @@ const heroPortraitImage = (html: string, hero: Hero) => {
     if (!alt.includes("초")) continue
     const image = attr(match[0], "data-src") ?? attr(match[0], "src")
     if (
-      image && labels.some((label) => normalizedImageLabel(alt).includes(label))
-    ) return absoluteUrl(image)
+      image &&
+      labels.some((label) => normalizedImageLabel(alt).includes(label))
+    )
+      return absoluteUrl(image)
   }
 
   return undefined
@@ -277,9 +275,9 @@ const sectionByHeading = (html: string, level: 2 | 3 | 4, spanId: string) => {
   const start = html.indexOf(`<span id='${spanId}'`)
   if (start < 0) return ""
   const headingStart = html.lastIndexOf(`<h${level}`, start)
-  const next = html.slice(headingStart + 1).search(
-    new RegExp(`<h${level}[^>]*>`),
-  )
+  const next = html
+    .slice(headingStart + 1)
+    .search(new RegExp(`<h${level}[^>]*>`))
   return html.slice(
     headingStart,
     next > 0 ? headingStart + 1 + next : undefined,
@@ -338,19 +336,18 @@ const parseRatedHeroSections = (
 
   for (const section of splitByHeading(block, 3)) {
     const role = Object.entries(roleLabels).find(([label]) =>
-      section.heading.includes(label)
+      section.heading.includes(label),
     )?.[1]
     if (!role) continue
 
-    for (
-      const listItem of section.html.matchAll(/<li\b[^>]*>[\s\S]*?<\/li>/g)
-    ) {
+    for (const listItem of section.html.matchAll(
+      /<li\b[^>]*>[\s\S]*?<\/li>/g,
+    )) {
       const anchor = listItem[0].match(/<a\b[^>]*>[\s\S]*?<\/a>/)?.[0]
       if (!anchor) continue
       const target = heroIdFromAnchor(anchor)
-      if (
-        !target || result[role].some((entry) => entry.target === target)
-      ) continue
+      if (!target || result[role].some((entry) => entry.target === target))
+        continue
       const notes = parseNoteTitles(listItem[0])
       const body = listItemBody(listItem[0])
       const note = notes.join("\n")
@@ -389,9 +386,8 @@ const classifySynergy = (text: string): Rating => {
   if (/최악|좋지 않|궁합이 나빠|궁합도 나빠|잘 맞지|메리트는 없다/.test(text)) {
     return "veryBad"
   }
-  if (
-    /미미|어렵|힘들|단점|달갑지는|활용하기 어려|나쁜 것은 아니다/.test(text)
-  ) return "bad"
+  if (/미미|어렵|힘들|단점|달갑지는|활용하기 어려|나쁜 것은 아니다/.test(text))
+    return "bad"
   if (/최상|최고|가장 뛰어난|매우 좋|훌륭|보배|말살|강력하다/.test(text)) {
     return "veryGood"
   }
@@ -400,7 +396,8 @@ const classifySynergy = (text: string): Rating => {
 }
 
 const slugify = (text: string) =>
-  text.toLowerCase()
+  text
+    .toLowerCase()
     .replace(/[^a-z0-9가-힣]+/g, "-")
     .replace(/^-|-$/g, "")
 
@@ -414,7 +411,7 @@ const withFootnoteMarkers = (html: string) => {
   let index = 0
   return html.replace(
     /<a\b[^>]*href=['"]#fn-[^'"]+['"][\s\S]*?<\/a>/g,
-    (anchor) => attr(anchor, "title") ? `{{fn:${index++}}}` : "",
+    (anchor) => (attr(anchor, "title") ? `{{fn:${index++}}}` : ""),
   )
 }
 
@@ -424,8 +421,9 @@ const listItemBody = (html: string) => {
 }
 
 const parseMapRecommendationCell = (html: string) => {
-  const anchors = [...html.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)]
-    .map((match) => ({ html: match[0], index: match.index ?? 0 }))
+  const anchors = [...html.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)].map(
+    (match) => ({ html: match[0], index: match.index ?? 0 }),
+  )
   const heroAnchors: { html: string; index: number; heroId: string }[] = []
   for (const anchor of anchors) {
     const heroId = heroIdFromAnchor(anchor.html)
@@ -463,9 +461,9 @@ export const parseMapRecommendations = (html: string) => {
     }
 
   for (const row of html.matchAll(/<tr\b[^>]*>[\s\S]*?<\/tr>/g)) {
-    const cells = [...row[0].matchAll(/<td\b[^>]*>[\s\S]*?<\/td>/g)].map((
-      cell,
-    ) => cell[0])
+    const cells = [...row[0].matchAll(/<td\b[^>]*>[\s\S]*?<\/td>/g)].map(
+      (cell) => cell[0],
+    )
     if (cells.length < 2) continue
     const label = cleanText(cells[0])
     if (label.includes("공격 추천")) {
@@ -522,7 +520,7 @@ const parseMapModes = async (html: string) => {
   const block = sectionByHeading(html, 2, "전장 목록")
   const general =
     splitByHeading(block, 3).find((section) =>
-      section.heading.includes("일반전/경쟁전")
+      section.heading.includes("일반전/경쟁전"),
     )?.html ?? ""
   const modes: MapMode[] = []
 
@@ -532,24 +530,23 @@ const parseMapModes = async (html: string) => {
 
     const maps: MapInfo[] = []
     const pageByName = new Map<string, string>()
-    for (
-      const anchorMatch of section.html.matchAll(
-        /<a\b[^>]*href=['"](\/w\/[^'"]+)['"][\s\S]*?<\/a>/g,
-      )
-    ) {
+    for (const anchorMatch of section.html.matchAll(
+      /<a\b[^>]*href=['"](\/w\/[^'"]+)['"][\s\S]*?<\/a>/g,
+    )) {
       const name = cleanText(anchorMatch[0])
       if (name && !name.startsWith("[")) pageByName.set(name, anchorMatch[1])
     }
 
-    const tables = [...section.html.matchAll(/<table\b[\s\S]*?<\/table>/g)]
-      .slice(1)
+    const tables = [
+      ...section.html.matchAll(/<table\b[\s\S]*?<\/table>/g),
+    ].slice(1)
     for (const table of tables) {
       const name = cleanText(table[0]).split("\n")[0].trim()
       const href = pageByName.get(name)
       if (!name || !href || name.startsWith("[")) continue
       const fallbackImage =
         table[0].match(/<img\b[^>]*data-src=['"]([^'"]+)['"][^>]*>/)?.[1] ??
-          table[0].match(/<img\b[^>]*src=['"]([^'"]+)['"][^>]*>/)?.[1]
+        table[0].match(/<img\b[^>]*src=['"]([^'"]+)['"][^>]*>/)?.[1]
       const page = absoluteUrl(href)
       const details = await fetchMapDetails(
         page,
@@ -642,27 +639,24 @@ if (import.meta.main) {
   })
 
   const writeJson = (path: string, value: unknown) =>
-    Deno.writeTextFile(path, `${JSON.stringify(value, null, 2)}\n`)
+    writeFile(path, `${JSON.stringify(value, null, 2)}\n`)
 
-  await writeJson(
-    "src/data/overwatch.json",
-    { heroes: crawledHeroes, matchups },
-  )
-  await writeJson(
-    "src/data/guide.json",
-    {
-      source: dataSource(),
-      synergyRatings: [
-        { key: "veryGood", label: "매우 좋음" },
-        { key: "good", label: "좋음" },
-        { key: "neutral", label: "보통" },
-        { key: "bad", label: "나쁨" },
-        { key: "veryBad", label: "매우 나쁨" },
-      ],
-      heroSynergies,
-      mapModes,
-    },
-  )
+  await writeJson("src/data/overwatch.json", {
+    heroes: crawledHeroes,
+    matchups,
+  })
+  await writeJson("src/data/guide.json", {
+    source: dataSource(),
+    synergyRatings: [
+      { key: "veryGood", label: "매우 좋음" },
+      { key: "good", label: "좋음" },
+      { key: "neutral", label: "보통" },
+      { key: "bad", label: "나쁨" },
+      { key: "veryBad", label: "매우 나쁨" },
+    ],
+    heroSynergies,
+    mapModes,
+  })
   console.error(
     `wrote ${Object.keys(matchups).length} matchup sets, ${
       Object.keys(heroSynergies).length

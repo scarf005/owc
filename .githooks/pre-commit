@@ -1,4 +1,4 @@
 #!/usr/bin/env sh
 set -eu
 
-deno task pre-commit
+pnpm run pre-commit

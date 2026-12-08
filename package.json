@@ -1,0 +1,31 @@
+{
+  "name": "owc",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev",
+    "build": "vp build",
+    "preview": "vp preview",
+    "check": "vp check",
+    "test": "vp test run",
+    "crawl:namu": "node scripts/crawl-guide-data.ts",
+    "crawl:guide": "pnpm run crawl:namu",
+    "publish:guide": "node scripts/publish-guide-data.ts",
+    "restore:guide": "node scripts/restore-guide-data.ts",
+    "validate:guide": "node scripts/validate-guide-data.ts",
+    "pre-commit": "vp check && vp test run",
+    "validate": "vp check && vp test run && vp build"
+  },
+  "dependencies": {
+    "solid-js": "^1.9.10"
+  },
+  "devDependencies": {
+    "@std/assert": "jsr:^1.0.19",
+    "@types/node": "^24.0.0",
+    "playwright": "1.60.0",
+    "vite": "catalog:",
+    "vite-plugin-solid": "^2.11.10",
+    "vite-plus": "catalog:"
+  },
+  "packageManager": "pnpm@10.33.0"
+}

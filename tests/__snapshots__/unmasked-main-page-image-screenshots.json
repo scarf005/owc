@@ -1,0 +1,68 @@
+[
+  {
+    "name": "matchups:primary",
+    "src": "./guide-images/heroes/d-va.webp?v=portrait-20260612",
+    "naturalWidth": 256,
+    "naturalHeight": 256,
+    "screenshot": {
+      "width": 52,
+      "height": 52
+    },
+    "sha256": "3ed1b3654edfe7ad8b0f511ac080aa7244658da04e042c1921fdd3e8c233d02d"
+  },
+  {
+    "name": "matchups:result",
+    "src": "./guide-images/heroes/zarya.webp?v=portrait-20260612",
+    "naturalWidth": 256,
+    "naturalHeight": 256,
+    "screenshot": {
+      "width": 40,
+      "height": 44
+    },
+    "sha256": "17f7020da0bb613948702844271fd8378461ec3ba3faf9080d3facedd58ba788"
+  },
+  {
+    "name": "synergies:primary",
+    "src": "./guide-images/heroes/orisa.webp?v=portrait-20260612",
+    "naturalWidth": 256,
+    "naturalHeight": 256,
+    "screenshot": {
+      "width": 52,
+      "height": 52
+    },
+    "sha256": "38365158f13a73304bd90c84bb75c148397454809fa326333278dfd2718c3fd4"
+  },
+  {
+    "name": "synergies:result",
+    "src": "./guide-images/heroes/roadhog.webp?v=portrait-20260612",
+    "naturalWidth": 256,
+    "naturalHeight": 256,
+    "screenshot": {
+      "width": 40,
+      "height": 44
+    },
+    "sha256": "96d559f66b480e3ab04a0ac9919be5f977efa42781a7cd70278d71f7cf1e9b35"
+  },
+  {
+    "name": "maps:primary",
+    "src": "./guide-images/maps/네팔.webp?v=portrait-20260612",
+    "naturalWidth": 200,
+    "naturalHeight": 125,
+    "screenshot": {
+      "width": 72,
+      "height": 46
+    },
+    "sha256": "2b77bc31d5dc7a25fef731a050a06f70fdf3c8830f41405b02984b76d65cb8b6"
+  },
+  {
+    "name": "maps:result",
+    "src": "./guide-images/heroes/zarya.webp?v=portrait-20260612",
+    "naturalWidth": 256,
+    "naturalHeight": 256,
+    "screenshot": {
+      "width": 40,
+      "height": 44
+    },
+    "sha256": "17f7020da0bb613948702844271fd8378461ec3ba3faf9080d3facedd58ba788"
+  }
+]

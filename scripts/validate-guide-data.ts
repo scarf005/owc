@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises"
+import { argv, exit } from "node:process"
 import { heroes } from "../src/data/heroes.ts"
 
 type GuideData = {
@@ -9,9 +11,9 @@ type OverwatchData = {
   matchups?: Record<string, unknown>
 }
 
-const dataDirectory = Deno.args[0] ?? "src/data"
+const dataDirectory = argv[2] ?? "src/data"
 const readJson = async <T>(name: string) =>
-  JSON.parse(await Deno.readTextFile(`${dataDirectory}/${name}`)) as T
+  JSON.parse(await readFile(`${dataDirectory}/${name}`, "utf8")) as T
 
 const overwatch = await readJson<OverwatchData>("overwatch.json")
 const guide = await readJson<GuideData>("guide.json")
@@ -41,7 +43,7 @@ const errors = [
 if (errors.length > 0) {
   console.error(`Incomplete guide data in ${dataDirectory}:`)
   for (const error of errors) console.error(`- ${error}`)
-  Deno.exit(1)
+  exit(1)
 }
 
 console.log(`Guide data is complete for ${heroIds.length} heroes.`)

@@ -26,3 +26,4 @@ public/guide-images.tmp
 *.njsproj
 *.sln
 *.sw?
+.vitest/
