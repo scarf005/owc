@@ -23,7 +23,7 @@ runs:
           gh release download "${tag}" --pattern guide-data.tar.gz --dir guide-data-release
           mkdir guide-data-release/files
           tar xzf guide-data-release/guide-data.tar.gz -C guide-data-release/files
-          deno run --allow-read scripts/validate-guide-data.ts guide-data-release/files/src/data
+          node scripts/validate-guide-data.ts guide-data-release/files/src/data
           cp guide-data-release/files/src/data/*.json src/data/
           mkdir -p public/guide-images
           cp -r guide-data-release/files/public/guide-images/. public/guide-images/
@@ -31,9 +31,9 @@ runs:
         }
         if [ "${USE_RELEASE}" = true ] && use_release; then
           :
-        elif deno run --allow-read scripts/validate-guide-data.ts src/data; then
+        elif node scripts/validate-guide-data.ts src/data; then
           echo "Using committed guide data."
         else
           echo "No complete guide data was available; restoring seed data."
-          deno task restore:guide
+          pnpm run restore:guide
         fi
