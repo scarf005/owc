@@ -1,37 +1,38 @@
-/// <reference lib="deno.ns" />
+import { spawn } from "node:child_process"
+import { copyFile, mkdir, mkdtemp, realpath, rename } from "node:fs/promises"
+import { execPath } from "node:process"
 
 const artifacts = [
   "src/data/guide.json",
   "src/data/overwatch.json",
   "public/guide-images",
-  "tests/__snapshots__/layout_test.ts.snap",
+  "tests/__snapshots__",
 ]
 
-const run = async (
-  options: {
-    command: string
-    args: string[]
-    cwd?: string
-    capture?: boolean
-    successCodes?: number[]
-  },
-) => {
-  const output = await new Deno.Command(options.command, {
-    args: options.args,
-    cwd: options.cwd,
-    stdout: options.capture ? "piped" : "inherit",
-    stderr: "inherit",
-  }).output()
-  if (!(options.successCodes ?? [0]).includes(output.code)) {
-    throw new Error(
-      `${options.command} ${options.args.join(" ")} failed (${output.code})`,
-    )
-  }
-  return {
-    code: output.code,
-    text: options.capture ? new TextDecoder().decode(output.stdout).trim() : "",
-  }
-}
+const run = (options: {
+  command: string
+  args: string[]
+  cwd?: string
+  capture?: boolean
+  successCodes?: number[]
+}) =>
+  new Promise<{ code: number; text: string }>((resolve, reject) => {
+    const child = spawn(options.command, options.args, {
+      cwd: options.cwd,
+      stdio: ["ignore", options.capture ? "pipe" : "inherit", "inherit"],
+    })
+    let output = ""
+    child.stdout?.on("data", (chunk) => (output += chunk))
+    child.on("error", reject).on("close", (code) => {
+      if (!(options.successCodes ?? [0]).includes(code ?? -1)) {
+        reject(
+          new Error(
+            `${options.command} ${options.args.join(" ")} failed (${code})`,
+          ),
+        )
+      } else resolve({ code: code ?? 0, text: output.trim() })
+    })
+  })
 
 const git = (args: string[], successCodes = [0]) =>
   run({ command: "git", args, capture: true, successCodes })
@@ -45,62 +46,34 @@ const assertClean = async () => {
 }
 
 export const updateGuideData = async () => {
-  const root = await Deno.realPath(Deno.cwd())
+  const root = await realpath(process.cwd())
   if ((await git(["rev-parse", "--show-toplevel"])).text !== root) {
     throw new Error("Run from the repository root.")
   }
   await assertClean()
-  const scratch = await Deno.makeTempDir({
-    dir: root,
-    prefix: ".guide-update-",
-  })
+  const scratch = await mkdtemp(`${root}/.guide-update-`)
   try {
-    await Deno.mkdir(`${scratch}/src/data`, { recursive: true })
+    await mkdir(`${scratch}/src/data`, { recursive: true })
     await run({
-      command: Deno.execPath(),
-      args: [
-        "run",
-        "--allow-net",
-        "--allow-read",
-        "--allow-write=public,src/data",
-        "--allow-run=curl",
-        `${root}/scripts/crawl-guide-data.ts`,
-      ],
+      command: execPath,
+      args: [`${root}/scripts/crawl-guide-data.ts`],
       cwd: scratch,
     })
     await run({
-      command: Deno.execPath(),
-      args: [
-        "run",
-        "--allow-read",
-        "scripts/validate-guide-data.ts",
-        `${scratch}/src/data`,
-      ],
-    })
-    await run({
-      command: Deno.execPath(),
-      args: [
-        "fmt",
-        ...artifacts.slice(0, 2).map((path) => `${scratch}/${path}`),
-      ],
+      command: execPath,
+      args: ["scripts/validate-guide-data.ts", `${scratch}/src/data`],
     })
     await assertClean()
     await run({ command: "gio", args: ["trash", "public/guide-images"] })
-    await Deno.rename(`${scratch}/public/guide-images`, "public/guide-images")
+    await rename(`${scratch}/public/guide-images`, "public/guide-images")
     for (const path of artifacts.slice(0, 2)) {
-      await Deno.copyFile(`${scratch}/${path}`, path)
+      await copyFile(`${scratch}/${path}`, path)
     }
     await run({
-      command: Deno.execPath(),
-      args: [
-        "task",
-        "test",
-        "--filter=/screenshots stay stable/",
-        "--",
-        "--update",
-      ],
+      command: "pnpm",
+      args: ["run", "test", "-t", "screenshots stay stable", "-u"],
     })
-    await run({ command: Deno.execPath(), args: ["task", "validate"] })
+    await run({ command: "pnpm", args: ["run", "validate"] })
     if ((await git(["diff", "--cached", "--name-only"])).text) {
       throw new Error(
         "The index changed during the update; nothing was staged by this script.",
@@ -108,14 +81,16 @@ export const updateGuideData = async () => {
     }
     const paths = [
       ...(await git(["diff", "--name-only", "-z"])).text.split("\0"),
-      ...(await git(["ls-files", "--others", "--exclude-standard", "-z"])).text
-        .split("\0"),
+      ...(
+        await git(["ls-files", "--others", "--exclude-standard", "-z"])
+      ).text.split("\0"),
     ].filter(Boolean)
     if (
-      paths.some((path) =>
-        !artifacts.some((artifact) =>
-          path === artifact || path.startsWith(`${artifact}/`)
-        )
+      paths.some(
+        (path) =>
+          !artifacts.some(
+            (artifact) => path === artifact || path.startsWith(`${artifact}/`),
+          ),
       )
     ) {
       throw new Error(
@@ -139,6 +114,6 @@ export const updateGuideData = async () => {
 if (import.meta.main) {
   await updateGuideData().catch((error) => {
     console.error(error instanceof Error ? error.message : String(error))
-    Deno.exit(1)
+    process.exitCode = 1
   })
 }

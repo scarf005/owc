@@ -14,9 +14,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: denoland/setup-deno@v2
+      - uses: voidzero-dev/setup-vp@v1.22.0
         with:
-          deno-version: v2.x
+          node-version: "24"
           cache: true
       - name: Match local font fallback
         run: |
@@ -37,9 +37,9 @@ jobs:
             > ~/.config/fontconfig/fonts.conf
           fc-cache -f
           fc-match Inter
-      - run: deno run -A npm:playwright@1.60.0 install --with-deps chromium
+      - run: pnpm exec playwright install --with-deps chromium
       - uses: ./.github/actions/guide-data
         with:
           github-token: ${{ github.token }}
           use-release: "false"
-      - run: deno task validate
+      - run: vp run validate

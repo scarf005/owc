@@ -1,24 +1,37 @@
-/// <reference lib="deno.ns" />
+import { spawn } from "node:child_process"
+import { mkdir, mkdtemp, readFile } from "node:fs/promises"
+import { homedir } from "node:os"
+import { execPath } from "node:process"
+import { fileURLToPath } from "node:url"
 
 const TAG_PREFIX = "guide-data-"
 const ASSET = "guide-data.tar.gz"
 const DATA_FILES = ["src/data/guide.json", "src/data/overwatch.json"]
-const root = new URL("..", import.meta.url).pathname
+const root = fileURLToPath(new URL("..", import.meta.url))
 
-const run = async (
-  options: { command: string; args: string[]; cwd?: string; capture?: boolean },
-) => {
-  const output = await new Deno.Command(options.command, {
-    args: options.args,
-    cwd: options.cwd,
-    stdout: options.capture ? "piped" : "inherit",
-    stderr: "inherit",
-  }).output()
-  if (!output.success) {
-    throw new Error(`${options.command} ${options.args.join(" ")} failed`)
-  }
-  return options.capture ? new TextDecoder().decode(output.stdout).trim() : ""
-}
+const run = (options: {
+  command: string
+  args: string[]
+  cwd?: string
+  capture?: boolean
+}) =>
+  new Promise<string>((resolve, reject) => {
+    const child = spawn(options.command, options.args, {
+      cwd: options.cwd,
+      stdio: ["ignore", options.capture ? "pipe" : "inherit", "inherit"],
+    })
+    let output = ""
+    child.stdout?.on("data", (chunk) => (output += chunk))
+    child
+      .on("error", reject)
+      .on("close", (code) =>
+        code === 0
+          ? resolve(output.trim())
+          : reject(
+              new Error(`${options.command} ${options.args.join(" ")} failed`),
+            ),
+      )
+  })
 
 const latestTag = async () => {
   const releases: { tagName: string }[] = JSON.parse(
@@ -28,16 +41,18 @@ const latestTag = async () => {
       capture: true,
     }),
   )
-  return releases.map((release) => release.tagName)
+  return releases
+    .map((release) => release.tagName)
     .filter((tag) => tag.startsWith(TAG_PREFIX))
-    .sort().at(-1)
+    .sort()
+    .at(-1)
 }
 
 const sameData = async (left: string, right: string) => {
   for (const path of DATA_FILES) {
     const [a, b] = await Promise.all([
-      Deno.readTextFile(`${left}/${path}`),
-      Deno.readTextFile(`${right}/${path}`),
+      readFile(`${left}/${path}`, "utf8"),
+      readFile(`${right}/${path}`, "utf8"),
     ])
     if (a !== b) return false
   }
@@ -46,27 +61,15 @@ const sameData = async (left: string, right: string) => {
 
 const publish = async (dir: string) => {
   const fresh = `${dir}/fresh`
-  await Deno.mkdir(`${fresh}/src/data`, { recursive: true })
+  await mkdir(`${fresh}/src/data`, { recursive: true })
   await run({
-    command: Deno.execPath(),
-    args: [
-      "run",
-      "--allow-net",
-      "--allow-read",
-      "--allow-write=public,src/data",
-      "--allow-run=curl",
-      `${root}scripts/crawl-guide-data.ts`,
-    ],
+    command: execPath,
+    args: [`${root}scripts/crawl-guide-data.ts`],
     cwd: fresh,
   })
   await run({
-    command: Deno.execPath(),
-    args: [
-      "run",
-      "--allow-read",
-      `${root}scripts/validate-guide-data.ts`,
-      `${fresh}/src/data`,
-    ],
+    command: execPath,
+    args: [`${root}scripts/validate-guide-data.ts`, `${fresh}/src/data`],
   })
 
   const tag = await latestTag()
@@ -110,11 +113,9 @@ const publish = async (dir: string) => {
 
 const main = async () => {
   // gio trash cannot handle /tmp, so keep scratch space in the XDG cache.
-  const cache = `${
-    Deno.env.get("XDG_CACHE_HOME") ?? `${Deno.env.get("HOME")}/.cache`
-  }/owc`
-  await Deno.mkdir(cache, { recursive: true })
-  const dir = await Deno.makeTempDir({ dir: cache, prefix: "publish-" })
+  const cache = `${process.env.XDG_CACHE_HOME ?? `${homedir()}/.cache`}/owc`
+  await mkdir(cache, { recursive: true })
+  const dir = await mkdtemp(`${cache}/publish-`)
   try {
     await publish(dir)
   } finally {
@@ -125,6 +126,6 @@ const main = async () => {
 if (import.meta.main) {
   await main().catch((error) => {
     console.error(error instanceof Error ? error.message : String(error))
-    Deno.exit(1)
+    process.exitCode = 1
   })
 }

@@ -24,15 +24,15 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - uses: denoland/setup-deno@v2
+      - uses: voidzero-dev/setup-vp@v1.22.0
         with:
-          deno-version: v2.x
+          node-version: "24"
           cache: true
       - uses: actions/configure-pages@v5
       - uses: ./.github/actions/guide-data
         with:
           github-token: ${{ github.token }}
-      - run: deno task build
+      - run: vp run build
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

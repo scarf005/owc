@@ -10,7 +10,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: denoland/setup-deno@v2
-        with: { deno-version: v2.x, cache: true }
-      - run: deno run -A npm:playwright@1.60.0 install --with-deps chromium
-      - run: xvfb-run deno run --allow-env --allow-read --allow-write --allow-run --allow-net --allow-sys scripts/diagnose-namu.ts
+      - uses: voidzero-dev/setup-vp@v1.22.0
+        with: { node-version: "24", cache: true }
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: xvfb-run node scripts/diagnose-namu.ts
