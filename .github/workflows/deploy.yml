@@ -55,12 +55,13 @@ jobs:
           echo "page_url=$(jq -r .page_url <<<"${created}")" >> "${GITHUB_OUTPUT}"
           id="$(jq -r '.id // (.status_url | split("/") | last)' <<<"${created}")"
           for _ in $(seq 120); do
-            status="$(gh api "repos/${GITHUB_REPOSITORY}/pages/deployments/${id}" --jq .status)"
+            sleep 5
+            # A new deployment returns 404 for a short time.
+            status="$(gh api "repos/${GITHUB_REPOSITORY}/pages/deployments/${id}" --jq .status || echo not_found)"
             echo "Pages deployment status: ${status}"
             case "${status}" in
               succeed) exit 0 ;;
               deployment_failed | deployment_perms_error | deployment_content_failed | deployment_cancelled | deployment_lost) exit 1 ;;
             esac
-            sleep 5
           done
           exit 1
