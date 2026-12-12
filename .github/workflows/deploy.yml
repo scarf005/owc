@@ -38,3 +38,7 @@ jobs:
           path: dist
       - id: deployment
         uses: actions/deploy-pages@v4
+        env:
+          # A guide data release reuses an already deployed commit. Give each run
+          # its own build version, or Pages keeps serving the old deployment.
+          GITHUB_SHA: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
