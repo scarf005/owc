@@ -44,6 +44,30 @@ const sameData = async (left: string, right: string) => {
   return true
 }
 
+// GitHub Pages deploys a commit SHA only once, and main is already deployed.
+// Tag each release on a new commit with the tree of main, so that the release
+// deploy publishes the new data.
+export const releaseCommit = async (date: string) => {
+  const api = (args: string[]) =>
+    run({ command: "gh", args: ["api", ...args], capture: true })
+  const [parent, tree] = (await api([
+    "repos/{owner}/{repo}/commits/main",
+    "--jq",
+    '.sha + " " + .commit.tree.sha',
+  ])).split(" ")
+  return api([
+    "repos/{owner}/{repo}/git/commits",
+    "-f",
+    `message=chore: deploy guide data ${date}`,
+    "-f",
+    `tree=${tree}`,
+    "-f",
+    `parents[]=${parent}`,
+    "--jq",
+    ".sha",
+  ])
+}
+
 const publish = async (dir: string) => {
   const fresh = `${dir}/fresh`
   await Deno.mkdir(`${fresh}/src/data`, { recursive: true })
@@ -99,6 +123,8 @@ const publish = async (dir: string) => {
       "create",
       `${TAG_PREFIX}${date}`,
       archive,
+      "--target",
+      await releaseCommit(date),
       "--title",
       `Guide data ${date}`,
       "--notes",
