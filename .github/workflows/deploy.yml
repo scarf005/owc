@@ -33,35 +33,8 @@ jobs:
         with:
           github-token: ${{ github.token }}
       - run: deno task build
-      - id: upload
-        uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
-      # actions/deploy-pages uses the commit SHA as the build version, and a
-      # step cannot change GITHUB_SHA. A guide data release reuses a deployed
-      # commit, so Pages reports success and keeps serving the old site.
-      # Deploy with a build version that is unique for each run.
       - id: deployment
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
-        run: |
-          set -euo pipefail
-          oidc="$(curl -fsS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "${ACTIONS_ID_TOKEN_REQUEST_URL}" | jq -r .value)"
-          created="$(gh api "repos/${GITHUB_REPOSITORY}/pages/deployments" \
-            -F artifact_id="${ARTIFACT_ID}" \
-            -f pages_build_version="${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
-            -f oidc_token="${oidc}")"
-          echo "page_url=$(jq -r .page_url <<<"${created}")" >> "${GITHUB_OUTPUT}"
-          id="$(jq -r '.id // (.status_url | split("/") | last)' <<<"${created}")"
-          for _ in $(seq 120); do
-            sleep 5
-            # A new deployment returns 404 for a short time.
-            status="$(gh api "repos/${GITHUB_REPOSITORY}/pages/deployments/${id}" --jq .status || echo not_found)"
-            echo "Pages deployment status: ${status}"
-            case "${status}" in
-              succeed) exit 0 ;;
-              deployment_failed | deployment_perms_error | deployment_content_failed | deployment_cancelled | deployment_lost) exit 1 ;;
-            esac
-          done
-          exit 1
+        uses: actions/deploy-pages@v4
