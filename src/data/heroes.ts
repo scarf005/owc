@@ -185,6 +185,15 @@ export const heroes: Hero[] = [
     "page": "https://namu.wiki/w/%ED%86%A0%EB%A5%B4%EB%B9%84%EC%9A%98",
   },
   {
+    "id": "hudson",
+    "name": "허드슨",
+    "role": "damage",
+    "avatar":
+      "https://i.namu.wiki/i/d4-GciqmoR66u0wWC3EBxuATOR6-NmduXm8RdhPkQ-3-hgK954Lp_Pj33SZlZnH0NdXrVgnfhQ7lVmxuyrq27GHNYDm3FeCMBUUj0cgzK952_uBpZaOpkSJv-z-rrWdrWo75NBG4CYPkhetIloCx5N16V2MPAo8C3OsgMyr9IpY.webp",
+    "page":
+      "https://namu.wiki/w/%ED%97%88%EB%93%9C%EC%8A%A8(%EC%98%A4%EB%B2%84%EC%9B%8C%EC%B9%98)",
+  },
+  {
     "id": "sombra",
     "name": "솜브라",
     "role": "support",

@@ -113,6 +113,12 @@ Deno.test("generated Namu datasets keep required source-backed invariants", () =
       ?.includes("나노 강화제"),
     "Doctrine must include source-backed synergy descriptions",
   )
+  const hudson = heroes.find((hero) => hero.id === "hudson")
+  assert(
+    hudson?.name === "허드슨" && hudson.role === "damage" &&
+      Array.isArray(matchups.hudson) && Array.isArray(heroSynergies.hudson),
+    "Hudson must be available as a damage hero with Namu guide data",
+  )
   const shion = heroes.find((hero) => hero.id === "shion")
   if (!shion) throw new Error("Shion must be available")
   assert(
@@ -153,8 +159,8 @@ Deno.test("generated Namu datasets keep required source-backed invariants", () =
     "D.Va vs Doomfist matchup body and footnotes must be crawled from Namu",
   )
   assert(
-    !matchups.doctrine?.find((matchup) => matchup.target === "d-mon")?.body,
-    "Doctrine vs D.Mon must not get a fake body when Namu only lists a rating",
+    !matchups.doctrine?.find((matchup) => matchup.target === "domina")?.body,
+    "Doctrine vs Domina must not get a fake body when Namu only lists a rating",
   )
   const dVaPharah = heroSynergies["d-va"]?.find((entry) =>
     entry.target === "pharah"
@@ -863,12 +869,12 @@ Deno.test({
 
       await page.getByLabel("영웅 선택").getByRole("button", { name: "독트린" })
         .click()
-      const dMonCard = result.getByRole("button", { name: "D.Mon" })
+      const dominaCard = result.getByRole("button", { name: "도미나" })
       assert(
-        !(await dMonCard.isDisabled()),
+        !(await dominaCard.isDisabled()),
         "right-column hero cards must stay clickable",
       )
-      await dMonCard.click()
+      await dominaCard.click()
       assert(
         new URL(page.url()).searchParams.get("target") === null,
         "bodyless target should stay clickable without changing the target query param",
